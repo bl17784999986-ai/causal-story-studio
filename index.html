@@ -1,0 +1,1824 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>因果纪实 · 商业产业视频推盘模拟器（云端联网版）</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg-base: #0b0e14;
+      --bg-panel: #131822;
+      --bg-card: #181f2c;
+      --accent: #f5c518;
+      --accent-soft: rgba(245, 197, 24, 0.14);
+      --danger: #e63946;
+      --text-main: #f3f4f6;
+      --text-muted: #9ca3af;
+      --border-subtle: rgba(255, 255, 255, 0.1);
+      --grid-color: rgba(245, 197, 24, 0.06);
+    }
+
+    body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background-color: var(--bg-base);
+      color: var(--text-main);
+      margin: 0;
+      overflow-x: hidden;
+    }
+
+    .blueprint-grid {
+      background-color: var(--bg-base);
+      background-image:
+        linear-gradient(var(--grid-color) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid-color) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+
+    .panel-box {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .card-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .accent-text { color: var(--accent); }
+    .accent-bg { background-color: var(--accent); color: #0b0e14; }
+    .accent-border { border-color: var(--accent); }
+    .danger-bg { background-color: var(--danger); color: #ffffff; }
+
+    .viewfinder {
+      position: relative;
+    }
+    .vf-corner {
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      border-color: var(--accent);
+      pointer-events: none;
+      opacity: 0.9;
+    }
+    .vf-tl { top: 10px; left: 10px; border-top: 2px solid; border-left: 2px solid; }
+    .vf-tr { top: 10px; right: 10px; border-top: 2px solid; border-right: 2px solid; }
+    .vf-bl { bottom: 10px; left: 10px; border-bottom: 2px solid; border-left: 2px solid; }
+    .vf-br { bottom: 10px; right: 10px; border-bottom: 2px solid; border-right: 2px solid; }
+
+    .subtitle-stroke {
+      text-shadow:
+        -1.5px -1.5px 0 #000,
+         1.5px -1.5px 0 #000,
+        -1.5px  1.5px 0 #000,
+         1.5px  1.5px 0 #000,
+         0 2px 6px rgba(0, 0, 0, 0.9);
+    }
+
+    .stamp-badge {
+      border: 3px solid var(--danger);
+      color: var(--danger);
+      transform: rotate(-12deg);
+      box-shadow: 0 0 18px rgba(230, 57, 70, 0.35);
+      transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .stamp-pop {
+      animation: stampImpact 0.35s ease-out;
+    }
+    @keyframes stampImpact {
+      0% { transform: scale(2.1) rotate(-20deg); opacity: 0; }
+      70% { transform: scale(0.95) rotate(-11deg); opacity: 1; }
+      100% { transform: scale(1) rotate(-12deg); opacity: 1; }
+    }
+
+    .tab-btn.active {
+      background-color: var(--accent);
+      color: #0b0e14;
+      font-weight: 700;
+    }
+
+    .toast-enter {
+      animation: toastSlide 0.25s ease-out;
+    }
+    @keyframes toastSlide {
+      from { transform: translateY(16px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 9999px;
+      display: inline-block;
+    }
+
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: rgba(255,255,255,0.03); }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.16); border-radius: 4px; }
+  </style>
+</head>
+<body class="blueprint-grid min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 backdrop-blur-md bg-[#0b0e14]/90 border-b border-white/10">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div id="headerBadge" class="accent-bg px-2.5 py-1 rounded text-xs font-extrabold tracking-wider uppercase">
+          我的商业观察
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white leading-tight flex items-center gap-2">
+            <span>因果纪实 · 商业产业视频推盘模拟器</span>
+            <span id="cloudStatusBadge" class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/10 text-gray-300 border border-white/15 flex items-center gap-1.5">
+              <span id="cloudStatusDot" class="pulse-dot bg-amber-400"></span>
+              <span id="cloudStatusText">本地模板模式</span>
+            </span>
+          </h1>
+          <p class="text-xs text-gray-400">
+            融合「因果罐头」6章节蓝图纪实结构 × 个人电影感分段风格 × 腾讯云 SCF 联网生成
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <label class="text-xs text-gray-400 hidden sm:inline" for="quickThemeSelect">风格预设:</label>
+        <select id="quickThemeSelect" class="bg-[#181f2c] text-xs text-gray-100 border border-white/15 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-yellow-400">
+          <option value="blueprint">暗黑蓝图纪实（对标因果罐头）</option>
+          <option value="neochinese">新中式映画叙事（个人国风电影感）</option>
+          <option value="cyberlab">工业数据实验室（冷峻科技蓝图）</option>
+          <option value="finance">冷峻金融档案（财经招股书风）</option>
+        </select>
+        <button id="btnExportMarkdown" type="button" class="text-xs px-3 py-1.5 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 text-gray-100 transition">
+          导出 Markdown 全案
+        </button>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="max-w-7xl mx-auto px-4 pb-2.5 flex items-center gap-1.5 overflow-x-auto">
+      <button type="button" data-tab="generator" class="tab-btn active whitespace-nowrap text-xs sm:text-sm px-3.5 py-1.5 rounded-lg transition text-gray-300 hover:bg-white/10">
+        1. 选题推盘与提示词
+      </button>
+      <button type="button" data-tab="hud" class="tab-btn whitespace-nowrap text-xs sm:text-sm px-3.5 py-1.5 rounded-lg transition text-gray-300 hover:bg-white/10">
+        2. 蓝图 HUD 播放器
+      </button>
+      <button type="button" data-tab="benchmark" class="tab-btn whitespace-nowrap text-xs sm:text-sm px-3.5 py-1.5 rounded-lg transition text-gray-300 hover:bg-white/10">
+        3. 因果罐头 14 集数据库
+      </button>
+      <button type="button" data-tab="toolchain" class="tab-btn whitespace-nowrap text-xs sm:text-sm px-3.5 py-1.5 rounded-lg transition text-gray-300 hover:bg-white/10">
+        4. AI 工具链与成本测算
+      </button>
+      <button type="button" data-tab="style" class="tab-btn whitespace-nowrap text-xs sm:text-sm px-3.5 py-1.5 rounded-lg transition text-gray-300 hover:bg-white/10">
+        5. 我的 Style DNA
+      </button>
+      <button type="button" data-tab="cloud" class="tab-btn whitespace-nowrap text-xs sm:text-sm px-3.5 py-1.5 rounded-lg transition text-gray-300 hover:bg-white/10">
+        6. 腾讯云 SCF 联网接入
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-7xl w-full mx-auto px-4 py-5 flex-1 space-y-5">
+
+    <!-- TAB 1: Topic Generator & 6-Chapter Storyboard -->
+    <section id="tab-generator" class="space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Left: Input Form -->
+        <div class="lg:col-span-5 panel-box rounded-2xl p-4 sm:p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold tracking-wide uppercase accent-text">选题参数推盘</h2>
+            <button id="btnOpenCloudConfig" type="button" class="text-[11px] underline accent-text hover:opacity-80">
+              配置腾讯云联网接口 →
+            </button>
+          </div>
+
+          <!-- Quick Presets -->
+          <div class="space-y-1.5">
+            <div class="text-xs text-gray-400">快速载入示范案例：</div>
+            <div id="samplePresetRow" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <div class="space-y-3">
+            <div>
+              <label for="inputTopic" class="block text-xs text-gray-300 mb-1">核心选题 / 产业或人物（联网模式下仅填此项即可）</label>
+              <input id="inputTopic" type="text" class="w-full bg-[#0d1118] border border-white/15 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-yellow-400" placeholder="例如：义乌圣诞用品、景德镇陶瓷、华强北芯片、胖东来" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="inputRegion" class="block text-xs text-gray-300 mb-1">地域 / 产业带（可选）</label>
+                <input id="inputRegion" type="text" class="w-full bg-[#0d1118] border border-white/15 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-yellow-400" placeholder="例如：浙江义乌" />
+              </div>
+              <div>
+                <label for="inputDuration" class="block text-xs text-gray-300 mb-1">目标成片时长（分钟）</label>
+                <input id="inputDuration" type="number" min="5" max="25" value="12" class="w-full bg-[#0d1118] border border-white/15 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-yellow-400" />
+              </div>
+            </div>
+
+            <div>
+              <label for="inputContrast" class="block text-xs text-gray-300 mb-1">核心反差数字（联网生成时可留空由 AI 自动挖掘）</label>
+              <input id="inputContrast" type="text" class="w-full bg-[#0d1118] border border-white/15 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-yellow-400" placeholder="例如：2块钱圣诞帽 卖爆全球80%市场" />
+            </div>
+
+            <div>
+              <label for="inputHookQuestion" class="block text-xs text-gray-300 mb-1">底部红框悬念设问（可选）</label>
+              <input id="inputHookQuestion" type="text" class="w-full bg-[#0d1118] border border-white/15 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-yellow-400" placeholder="例如：一座内陆小城 / 如何掌控西方圣诞节？" />
+            </div>
+
+            <div>
+              <label for="inputPainPoint" class="block text-xs text-gray-300 mb-1">开篇生活消费痛点（可选）</label>
+              <input id="inputPainPoint" type="text" class="w-full bg-[#0d1118] border border-white/15 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-yellow-400" placeholder="例如：欧美商超 15 美元的圣诞装饰，翻开标签全是 Made in Yiwu" />
+            </div>
+
+            <div class="pt-1 flex flex-col gap-2">
+              <div class="flex flex-wrap gap-2">
+                <button id="btnCloudGenerate" type="button" class="flex-1 bg-emerald-500 hover:bg-emerald-400 text-[#0b0e14] font-extrabold text-sm py-2.5 px-4 rounded-xl transition">
+                  联网深度调研并生成（腾讯云 SCF）
+                </button>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button id="btnGeneratePlan" type="button" class="flex-1 accent-bg font-bold text-xs sm:text-sm py-2 px-4 rounded-xl hover:opacity-95 transition">
+                  生成 6 章节推盘与 AI 分镜
+                </button>
+                <button id="btnSyncToHud" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold border border-white/15 bg-white/5 hover:bg-white/10 text-gray-200 transition">
+                  送入 HUD 预览
+                </button>
+              </div>
+            </div>
+            <div id="cloudGenStatus" class="hidden text-xs rounded-lg p-2.5 border border-emerald-500/30 bg-emerald-500/10 text-emerald-300"></div>
+          </div>
+        </div>
+
+        <!-- Right: Live Cover Poster Preview -->
+        <div class="lg:col-span-7 panel-box rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold tracking-wide uppercase accent-text">爆款封面大字报实时预览</h2>
+              <p class="text-xs text-gray-400">复刻「暗黑写实底图 + 左上角标 + 黄白反差大字 + 红底悬念块」公式，自动套用你的个人风格</p>
+            </div>
+            <button id="btnCopyCoverPrompt" type="button" class="text-xs px-3 py-1.5 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 text-gray-200 transition">
+              复制封面生图 Prompt
+            </button>
+          </div>
+
+          <!-- Poster Canvas -->
+          <div id="coverPreviewBox" class="viewfinder rounded-xl overflow-hidden border border-white/15 relative min-h-[260px] sm:min-h-[300px] flex flex-col justify-between p-5 sm:p-7" style="background: radial-gradient(circle at 72% 35%, rgba(245,197,24,0.18), rgba(11,14,20,0.96) 62%), linear-gradient(135deg, #161b26 0%, #090b10 100%);">
+            <div class="vf-corner vf-tl"></div>
+            <div class="vf-corner vf-tr"></div>
+            <div class="vf-corner vf-bl"></div>
+            <div class="vf-corner vf-br"></div>
+
+            <div class="flex items-center justify-between z-10">
+              <div id="coverTopBadge" class="accent-bg px-2.5 py-1 rounded text-xs font-black tracking-wide shadow">
+                我的商业观察 · 商业·产业
+              </div>
+              <div class="text-[11px] font-mono text-gray-400 bg-black/50 px-2 py-0.5 rounded border border-white/10">
+                16:9 深度纪实 · <span id="coverDurationTag">12:00</span>
+              </div>
+            </div>
+
+            <div class="my-4 z-10 text-center space-y-3">
+              <div id="coverMainHeadline" class="text-2xl sm:text-4xl font-black tracking-tight leading-snug text-white drop-shadow-lg">
+                五分钱的千亿生意
+              </div>
+              <div class="inline-block danger-bg px-4 py-2 rounded-lg text-sm sm:text-base font-extrabold tracking-wide shadow-lg">
+                <span id="coverRedHook">一个贫困县 / 如何垄断全国打印店？</span>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between text-[11px] text-gray-400 z-10">
+              <span id="coverStyleNote">风格：暗黑蓝图纪实 · 无水印纯净画面</span>
+              <span class="px-2 py-0.5 rounded bg-black/60 border border-white/10">AI 复原示意</span>
+            </div>
+          </div>
+
+          <!-- Cover AI Prompt Box -->
+          <div class="card-box rounded-xl p-3 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold accent-text">配套封面 AI 生图提示词（即梦 / Midjourney / Flux）</span>
+              <span id="coverRatioBadge" class="text-[11px] text-gray-400 font-mono">--ar 16:9</span>
+            </div>
+            <p id="coverPromptText" class="text-xs text-gray-300 leading-relaxed"></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cloud Web Sources Card (visible when cloud generation returns citations) -->
+      <div id="cloudSourcesPanel" class="hidden panel-box rounded-2xl p-4 sm:p-5 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold tracking-wide uppercase text-emerald-400">联网调研一手参考来源（腾讯云 SCF 实时检索）</h2>
+          <span id="cloudModelMeta" class="text-[11px] font-mono text-gray-400"></span>
+        </div>
+        <div id="cloudSourcesList" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <!-- 6-Chapter Storyboard Output -->
+      <div class="panel-box rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold tracking-wide uppercase accent-text">6 章节深度纪录片分镜与 AI 视频提示词</h2>
+            <p class="text-xs text-gray-400">每个章节自动保留你的 8–10 秒分段式中文运镜提示词（第一阶段 / 第二阶段）与 6–12 字极简短句字幕</p>
+          </div>
+          <button id="btnCopyAllPrompts" type="button" class="text-xs px-3 py-1.5 rounded-lg accent-bg font-bold hover:opacity-95 transition">
+            一键复制全部 6 章 AI 提示词
+          </button>
+        </div>
+
+        <div id="chaptersGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: Live Blueprint HUD Documentary Previewer -->
+    <section id="tab-hud" class="hidden space-y-4">
+      <div class="panel-box rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-bold tracking-wide uppercase accent-text">蓝图 HUD 纪录片动态模拟器</h2>
+            <p class="text-xs text-gray-400">实时预览「四角取景器 + 左上角章节标 + 右上角阶梯进度条 + 动态数据卡片 + 底部短句字幕」成片观感</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btnHudAspect" type="button" class="text-xs px-3 py-1.5 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 text-gray-200 transition">
+              画幅：16:9 横屏
+            </button>
+            <button id="btnTriggerStamp" type="button" class="text-xs px-3 py-1.5 rounded-lg border border-red-500/40 bg-red-500/15 hover:bg-red-500/25 text-red-300 transition">
+              触发红章盖印动效
+            </button>
+            <button id="btnHudPlay" type="button" class="text-xs px-4 py-1.5 rounded-lg accent-bg font-bold transition">
+              播放自动轮播
+            </button>
+          </div>
+        </div>
+
+        <!-- Stage Wrapper -->
+        <div class="flex justify-center">
+          <div id="hudStage" class="viewfinder blueprint-grid w-full max-w-4xl aspect-video rounded-2xl border border-white/20 shadow-2xl overflow-hidden flex flex-col justify-between p-4 sm:p-6 transition-all duration-300 relative">
+            <div class="vf-corner vf-tl"></div>
+            <div class="vf-corner vf-tr"></div>
+            <div class="vf-corner vf-bl"></div>
+            <div class="vf-corner vf-br"></div>
+
+            <!-- HUD Top Row -->
+            <div class="flex flex-wrap items-start justify-between gap-2 z-10 px-2 pt-1">
+              <div class="space-y-1">
+                <div id="hudChapterTitle" class="text-xs sm:text-sm font-black tracking-wide accent-text">
+                  ◆ CH.01 五分钱的千亿生意
+                </div>
+                <div id="hudChannelTag" class="text-[10px] font-mono text-gray-400 uppercase tracking-widest">
+                  我的商业观察 // FIELD REPORT
+                </div>
+              </div>
+
+              <!-- Stepped Timeline -->
+              <div id="hudTimelineBar" class="flex items-center gap-1 flex-wrap justify-end"></div>
+            </div>
+
+            <!-- HUD Center Data Viz Stage -->
+            <div class="flex-1 flex items-center justify-center relative z-10 px-2 py-3">
+              <div id="hudVizContent" class="w-full max-w-2xl"></div>
+
+              <!-- Red Stamp Overlay -->
+              <div id="hudStampOverlay" class="hidden absolute right-6 top-4 stamp-badge px-3 py-1 rounded font-black text-sm sm:text-base tracking-widest bg-black/50">
+                淘汰 · RETIRE
+              </div>
+            </div>
+
+            <!-- HUD Bottom Row: Subtitle + AI Tag -->
+            <div class="z-10 space-y-2 pb-1">
+              <div class="text-center">
+                <span id="hudSubtitleLine" class="subtitle-stroke text-base sm:text-xl font-black text-white tracking-wide">
+                  五分钱一页的打印店
+                </span>
+              </div>
+              <div class="flex items-center justify-between px-2 text-[10px] font-mono text-gray-400">
+                <span id="hudSourceTag">作者声明：内容由 AI 辅助生成</span>
+                <span id="hudAiWatermark" class="bg-black/60 px-2 py-0.5 rounded border border-white/10">AI 复原示意</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Chapter Transport Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <div class="flex items-center gap-2">
+            <button id="btnHudPrev" type="button" class="text-xs px-3 py-1.5 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 text-gray-200 transition">
+              ← 上一章
+            </button>
+            <button id="btnHudNext" type="button" class="text-xs px-3 py-1.5 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 text-gray-200 transition">
+              下一章 →
+            </button>
+          </div>
+          <div id="hudChapterPills" class="flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: Benchmark Database (14 Real Videos) -->
+    <section id="tab-benchmark" class="hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-4 panel-box rounded-2xl p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold uppercase accent-text">对标账号核心指标</h2>
+            <a href="https://www.douyin.com/user/MS4wLjABAAAAgnhMZh_Gke2nF3uVHtF_il7bA623Pak6JaFovcZkGkVy_yoVoWdWn5xiKNrgb4Ot" target="_blank" rel="noopener noreferrer" class="text-xs underline accent-text">
+              抖音主页 ↗
+            </a>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="card-box rounded-xl p-3">
+              <div class="text-[11px] text-gray-400">创作者昵称</div>
+              <div class="text-base font-bold text-white mt-0.5">因果罐头</div>
+            </div>
+            <div class="card-box rounded-xl p-3">
+              <div class="text-[11px] text-gray-400">粉丝 / 作品数</div>
+              <div class="text-base font-bold accent-text mt-0.5">12.7万 / 14条</div>
+            </div>
+            <div class="card-box rounded-xl p-3">
+              <div class="text-[11px] text-gray-400">累计获赞</div>
+              <div class="text-base font-bold text-white mt-0.5">38.3万</div>
+            </div>
+            <div class="card-box rounded-xl p-3">
+              <div class="text-[11px] text-gray-400">黄金爆款时长</div>
+              <div class="text-base font-bold accent-text mt-0.5">12–17 分钟</div>
+            </div>
+          </div>
+          <p class="text-xs text-gray-300 leading-relaxed">
+            <strong>爆款规律发现：</strong>排名前 4 的超高赞作品（16.9万、8.3万、2.9万、2.8万）均为 <strong>12–17 分钟横屏 16:9 县域产业深度纪录片</strong>；唯一一次竖屏 9:16 尝试（第13集婚纱照）点赞仅 1,897，说明该受众高度偏好横屏深度信息可视化叙事。
+          </p>
+        </div>
+
+        <div class="lg:col-span-8 panel-box rounded-2xl p-4 sm:p-5 space-y-2">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold uppercase accent-text">14 集作品点赞数与时长分布图</h2>
+            <span class="text-xs text-gray-400">数据来源：抖音主页实时抓取</span>
+          </div>
+          <div class="relative h-72 w-full">
+            <canvas id="benchmarkChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filterable Table -->
+      <div class="panel-box rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h2 class="text-sm font-bold uppercase accent-text">「因果罐头」全部 14 集作品拆解库</h2>
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="benchmarkSearch" type="text" placeholder="搜索产业/地名/关键词..." class="bg-[#0d1118] border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-yellow-400" />
+            <select id="benchmarkSort" class="bg-[#0d1118] border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-gray-200">
+              <option value="likes_desc">按点赞从高到低</option>
+              <option value="ep_asc">按集数顺序</option>
+              <option value="dur_desc">按时长从长到短</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-white/10 text-gray-400">
+                <th class="py-2.5 px-2">集数</th>
+                <th class="py-2.5 px-2">标题与核心选题</th>
+                <th class="py-2.5 px-2">点赞数</th>
+                <th class="py-2.5 px-2">时长</th>
+                <th class="py-2.5 px-2">封面反差公式（顶字 / 红框设问）</th>
+                <th class="py-2.5 px-2 text-right">操作</th>
+              </tr>
+            </thead>
+            <tbody id="benchmarkTableBody" class="divide-y divide-white/5"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: AI Toolchain & Cost Estimator -->
+    <section id="tab-toolchain" class="hidden space-y-5">
+      <div class="panel-box rounded-2xl p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold uppercase accent-text">全链路 AI 生产工具栈拆解</h2>
+            <p class="text-xs text-gray-400">结合作品内已验证标识（抖音「内容由 AI 生成」声明 + 画面「AI 复原示意」水印）与商业纪录片工业级复刻方案</p>
+          </div>
+        </div>
+        <div id="toolchainGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+
+      <!-- Interactive Cost & Workflow Estimator -->
+      <div class="panel-box rounded-2xl p-4 sm:p-5 space-y-4">
+        <h2 class="text-sm font-bold uppercase accent-text">单集制作工时与 AI 成本测算器</h2>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="card-box rounded-xl p-4 space-y-3">
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-gray-300">目标成片时长</span>
+                <span id="estDurLabel" class="font-bold accent-text">12 分钟</span>
+              </div>
+              <input id="estDuration" type="range" min="6" max="20" value="12" class="w-full accent-yellow-400" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-gray-300">AI 复原/电影感动态镜头数</span>
+                <span id="estShotsLabel" class="font-bold accent-text">18 个</span>
+              </div>
+              <input id="estShots" type="range" min="5" max="40" value="18" class="w-full accent-yellow-400" />
+            </div>
+            <div>
+              <label for="estPipeline" class="block text-xs text-gray-300 mb-1">动效与数据图表制作路线</label>
+              <select id="estPipeline" class="w-full bg-[#0d1118] border border-white/15 rounded-lg px-2.5 py-2 text-xs text-white">
+                <option value="remotion">程序化代码流（Remotion + 剪映）</option>
+                <option value="ae">传统后期流（AE + GeoLayers 3 + 剪映）</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="md:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="card-box rounded-xl p-4 flex flex-col justify-between">
+              <div class="text-xs text-gray-400">预估单集总工时</div>
+              <div id="estTotalHours" class="text-2xl font-black accent-text my-2">11.5 小时</div>
+              <div id="estHoursBreakdown" class="text-[11px] text-gray-400">调研脚本 + AI素材 + 动效合成</div>
+            </div>
+            <div class="card-box rounded-xl p-4 flex flex-col justify-between">
+              <div class="text-xs text-gray-400">预估 AI 算力边际成本</div>
+              <div id="estAiCost" class="text-2xl font-black text-white my-2">¥42 / 集</div>
+              <div class="text-[11px] text-gray-400">含生图、图生视频、TTS配音与配乐</div>
+            </div>
+            <div class="card-box rounded-xl p-4 flex flex-col justify-between">
+              <div class="text-xs text-gray-400">效率评价与建议</div>
+              <div id="estEfficiencyTag" class="text-base font-bold text-emerald-400 my-2">适合周更 1–2 集</div>
+              <div id="estEfficiencyTip" class="text-[11px] text-gray-400">Remotion 模板复用后边际工时极低</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: Personal Style DNA Studio -->
+    <section id="tab-style" class="hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-7 panel-box rounded-2xl p-4 sm:p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold uppercase accent-text">定制我的个人 Style DNA</h2>
+            <button id="btnResetStyle" type="button" class="text-xs px-2.5 py-1 rounded border border-white/15 bg-white/5 hover:bg-white/10 text-gray-300">
+              恢复默认风格
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="styleChannelName" class="block text-xs text-gray-300 mb-1">我的频道/账号名称</label>
+              <input id="styleChannelName" type="text" class="w-full bg-[#0d1118] border border-white/15 rounded-lg px-3 py-2 text-sm text-white" />
+            </div>
+            <div>
+              <label for="styleBadgeSub" class="block text-xs text-gray-300 mb-1">封面角标栏目名</label>
+              <input id="styleBadgeSub" type="text" class="w-full bg-[#0d1118] border border-white/15 rounded-lg px-3 py-2 text-sm text-white" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="styleNarratorTone" class="block text-xs text-gray-300 mb-1">口播叙事语气</label>
+              <select id="styleNarratorTone" class="w-full bg-[#0d1118] border border-white/15 rounded-lg px-3 py-2 text-sm text-white">
+                <option value="冷静克制田野派">冷静克制田野派（重一手数据与因果链）</option>
+                <option value="电影感人文叙事派">电影感人文叙事派（重画面留白与时代命运）</option>
+                <option value="犀利商业拆解派">犀利商业拆解派（重财务毛利与利益博弈）</option>
+              </select>
+            </div>
+            <div>
+              <label for="styleClipSeconds" class="block text-xs text-gray-300 mb-1">AI 单镜连续时长</label>
+              <select id="styleClipSeconds" class="w-full bg-[#0d1118] border border-white/15 rounded-lg px-3 py-2 text-sm text-white">
+                <option value="8-10s">8–10 秒（第一阶段 0-4s + 第二阶段 4-8/10s）</option>
+                <option value="5s">5 秒快节奏单镜（适合高密度切镜）</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label for="styleVisualPrefix" class="block text-xs text-gray-300 mb-1">我的专属视觉画风前缀（自动注入每条 AI 提示词）</label>
+            <textarea id="styleVisualPrefix" rows="2" class="w-full bg-[#0d1118] border border-white/15 rounded-lg px-3 py-2 text-xs text-white leading-relaxed"></textarea>
+          </div>
+
+          <div>
+            <label for="styleNegativeConstraints" class="block text-xs text-gray-300 mb-1">我的严格负向约束（自动附加到所有分镜尾部）</label>
+            <textarea id="styleNegativeConstraints" rows="2" class="w-full bg-[#0d1118] border border-white/15 rounded-lg px-3 py-2 text-xs text-white leading-relaxed"></textarea>
+          </div>
+
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button id="btnSaveStyle" type="button" class="accent-bg font-bold text-xs sm:text-sm px-4 py-2 rounded-xl hover:opacity-95 transition">
+              保存并全局应用我的风格
+            </button>
+            <button id="btnCopyStylePrompt" type="button" class="text-xs sm:text-sm px-4 py-2 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-gray-200 transition">
+              复制风格配置（用于对话触发 Skill）
+            </button>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 panel-box rounded-2xl p-4 sm:p-5 space-y-3">
+          <h2 class="text-sm font-bold uppercase accent-text">当前风格 DNA 摘要</h2>
+          <p class="text-xs text-gray-400">保存后，所有新生成的封面、HUD 配色、6 章节脚本语气与 AI 视频分段提示词（包括发往腾讯云 SCF 的联网生成请求）都会自动保留你的个人印记。</p>
+          <pre id="styleSummaryCode" class="bg-[#090c12] border border-white/10 rounded-xl p-3.5 text-xs text-gray-300 whitespace-pre-wrap leading-relaxed font-mono"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 6: Tencent Cloud SCF Live Web-Search Connector -->
+    <section id="tab-cloud" class="hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-7 panel-box rounded-2xl p-4 sm:p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold uppercase accent-text">腾讯云云函数 SCF 联网生成接入配置</h2>
+            <span class="text-[11px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">支持 CORS · 安全隔离 API Key</span>
+          </div>
+
+          <p class="text-xs text-gray-300 leading-relaxed">
+            将部署包中的 <code class="text-yellow-300">scf-causal-story-api/index.js</code> 粘贴到腾讯云 SCF（Node.js 18+）并开启函数 URL 后，把生成的 HTTPS 地址填在下方，即可在 GitHub Pages 上实现「输入任意话题 → 实时联网查资料 → 生成带真实来源的 6 章节商业纪实全案」。
+          </p>
+
+          <div class="space-y-3">
+            <div>
+              <label for="scfEndpointUrl" class="block text-xs text-gray-300 mb-1">腾讯云 SCF 函数 URL（必须为 https:// 开头）</label>
+              <input id="scfEndpointUrl" type="url" class="w-full bg-[#0d1118] border border-white/15 rounded-lg px-3 py-2 text-sm text-white font-mono focus:outline-none focus:border-emerald-400" placeholder="https://xxxx.ap-guangzhou.scf.tencentcs.com/release/causal-story" />
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="scfAccessToken" class="block text-xs text-gray-300 mb-1">访问鉴权口令 X-Access-Token（可选，防盗刷）</label>
+                <input id="scfAccessToken" type="password" class="w-full bg-[#0d1118] border border-white/15 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-400" placeholder="与云函数环境变量 ACCESS_TOKEN 一致" />
+              </div>
+              <div>
+                <label for="scfSearchMode" class="block text-xs text-gray-300 mb-1">云端联网搜索策略</label>
+                <select id="scfSearchMode" class="w-full bg-[#0d1118] border border-white/15 rounded-lg px-3 py-2 text-sm text-white">
+                  <option value="auto">自动（优先外部搜索引擎 + 大模型联网）</option>
+                  <option value="llm_search">仅使用大模型自带联网（如通义/混元/Kimi）</option>
+                  <option value="web_api">强制先调用博查/Tavily检索再总结</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button id="btnSaveCloudConfig" type="button" class="bg-emerald-500 hover:bg-emerald-400 text-[#0b0e14] font-bold text-xs sm:text-sm px-4 py-2 rounded-xl transition">
+                保存云端接口配置
+              </button>
+              <button id="btnPingCloud" type="button" class="text-xs sm:text-sm px-4 py-2 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-gray-200 transition">
+                测试连通性（Ping）
+              </button>
+              <button id="btnClearCloudConfig" type="button" class="text-xs sm:text-sm px-3 py-2 rounded-xl border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 text-red-300 transition">
+                清空配置
+              </button>
+            </div>
+            <div id="cloudPingResult" class="hidden text-xs rounded-lg p-3 border border-white/10 bg-black/40 text-gray-300 font-mono"></div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 panel-box rounded-2xl p-4 sm:p-5 space-y-3">
+          <h2 class="text-sm font-bold uppercase accent-text">腾讯云 SCF 环境变量速查表</h2>
+          <div class="space-y-2 text-xs text-gray-300">
+            <div class="card-box rounded-lg p-2.5">
+              <div class="font-mono text-yellow-300 font-bold">LLM_API_BASE / LLM_API_KEY / LLM_MODEL</div>
+              <div class="text-gray-400 mt-0.5">支持任意 OpenAI 兼容接口（DeepSeek、通义千问 DashScope、腾讯混元、豆包火山方舟、Kimi 等）。</div>
+            </div>
+            <div class="card-box rounded-lg p-2.5">
+              <div class="font-mono text-emerald-300 font-bold">BOCHA_API_KEY 或 TAVILY_API_KEY（可选）</div>
+              <div class="text-gray-400 mt-0.5">配置后云函数会先实时联网抓取招股书、财报与新闻摘要，再把真实来源连同网页链接一并返回前端。</div>
+            </div>
+            <div class="card-box rounded-lg p-2.5">
+              <div class="font-mono text-cyan-300 font-bold">LLM_ENABLE_SEARCH = true（可选）</div>
+              <div class="text-gray-400 mt-0.5">若使用通义千问（qwen-plus）等自带联网能力的模型，开启此项即可免配第三方搜索 Key。</div>
+            </div>
+            <div class="card-box rounded-lg p-2.5">
+              <div class="font-mono text-red-300 font-bold">ACCESS_TOKEN（强烈建议）</div>
+              <div class="text-gray-400 mt-0.5">自定义访问密码，防止公开在 GitHub Pages 的接口被他人调用消耗额度。</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toastBox" class="hidden fixed bottom-5 right-5 z-50 bg-[#181f2c] border border-yellow-400/50 text-white text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-2xl toast-enter"></div>
+
+  <script>
+    const STORAGE_KEY = 'causal_story_studio_style_v1';
+    const CLOUD_STORAGE_KEY = 'causal_story_studio_cloud_v1';
+
+    const THEME_PRESETS = {
+      blueprint: {
+        name: '暗黑蓝图纪实',
+        bgBase: '#0b0e14',
+        bgPanel: '#131822',
+        bgCard: '#181f2c',
+        accent: '#f5c518',
+        danger: '#e63946',
+        gridColor: 'rgba(245, 197, 24, 0.06)',
+        visualPrefix: '电影级写实纪实摄影，暗调冷峻工业光影，高对比明暗层次，35mm镜头微景深，微粒胶片质感'
+      },
+      neochinese: {
+        name: '新中式映画叙事',
+        bgBase: '#0e0c0a',
+        bgPanel: '#171411',
+        bgCard: '#201b16',
+        accent: '#d4af37',
+        danger: '#c83e37',
+        gridColor: 'rgba(212, 175, 55, 0.06)',
+        visualPrefix: '新中式电影级视觉美学，玄黑墨韵与暖鎏金侧逆光交织，细腻材质肌理，宽银幕东方纪实映画质感'
+      },
+      cyberlab: {
+        name: '工业数据实验室',
+        bgBase: '#070d17',
+        bgPanel: '#0e1726',
+        bgCard: '#152238',
+        accent: '#06b6d4',
+        danger: '#f97316',
+        gridColor: 'rgba(6, 182, 212, 0.07)',
+        visualPrefix: '精密工程实验室写实风格，冷青蓝环境光与金属高光反射，微距机械结构特写，纪录片级锐利画质'
+      },
+      finance: {
+        name: '冷峻金融档案',
+        bgBase: '#101214',
+        bgPanel: '#181b1f',
+        bgCard: '#21252b',
+        accent: '#e2e8f0',
+        danger: '#dc2626',
+        gridColor: 'rgba(226, 232, 240, 0.05)',
+        visualPrefix: '华尔街与财经档案馆纪实摄影风格，克制低饱和灰调与报纸印刷质感，自然窗光与高质感暗部细节'
+      }
+    };
+
+    const BENCHMARK_VIDEOS = [
+      { ep: 1, pinned: true, title: '第1集：新化文印：五分钱的千亿生意', topic: '新化文印', region: '湖南新化', likes: 169000, duration: '12:14', durMin: 12.23, topHeadline: '五分钱的千亿生意', redHook: '一个贫困县 / 如何垄断全国打印店？', painPoint: '几乎每所大学围墙外，都能看到5分钱一页的打印店，背后竟来自同一个国家级贫困县' },
+      { ep: 11, pinned: true, title: '第11集：北高：打金匠如何闯出半壁江山', topic: '北高黄金', region: '福建莆田北高', likes: 83000, duration: '16:50', durMin: 16.83, topHeadline: '没有金矿的小镇 握住半壁黄金', redHook: '修锅匠的后代 / 为何被金价反噬？', painPoint: '在商场一楼花高溢价买下30克金手镯，以旧换新时却被每克扣掉近百元工费差价' },
+      { ep: 12, pinned: true, title: '第12集：丹阳余江：一副眼镜背后的产业链', topic: '丹阳余江眼镜', region: '江苏丹阳 / 江西余江', likes: 29000, duration: '13:01', durMin: 13.02, topHeadline: '六块七的镜片 卖上千元', redHook: '两座小县城 / 如何统治中国眼镜江湖？', painPoint: '连锁眼镜店里结账1680元的一副眼镜，出厂镜片成本竟然只有6块7' },
+      { ep: 9, pinned: false, title: '第9集：柘城：小县城如何改变钻石生意', topic: '柘城培育钻石', region: '河南柘城', likes: 28000, duration: '14:26', durMin: 14.43, topHeadline: '钻戒5万 回收5千', redHook: '河南小县城 / 把钻石打成白菜价', painPoint: '花5万元买下的品牌钻戒，拿去二手市场回收报价竟然不到5千元' },
+      { ep: 14, pinned: false, title: '第14集：邵东：一块钱的打火机为什么不涨价？', topic: '邵东打火机', region: '湖南邵东', likes: 13000, duration: '12:01', durMin: 12.02, topHeadline: '一块钱打火机 二十年不涨价', redHook: '全球七成出自湖南 / 一座内陆小城', painPoint: '过去二十年物价翻了几倍，唯有便利店柜台的一元打火机价格纹丝不动' },
+      { ep: 2, pinned: false, title: '第2集：米北庄：冥币如何卖到海外？', topic: '米北庄冥币出海', region: '河北米北庄', likes: 12000, duration: '08:40', durMin: 8.67, topHeadline: '8毛钱冥币 卖到$30', redHook: '一个村子，/ 垄断全球九成“阴间货币”', painPoint: '国内8毛钱一沓的传统祭祀纸钱，在海外跨境平台竟然卖到30美元还供不应求' },
+      { ep: 3, pinned: false, title: '第3集：资溪面包：鲍师傅、泸溪河背后的小县城', topic: '资溪面包', region: '江西资溪', likes: 11000, duration: '14:17', durMin: 14.28, topHeadline: '深山小县 揉出300亿', redHook: '鲍师傅 泸溪河 / 竟然师出同门？', painPoint: '走遍全国排长队的网红烘焙店，老板和面包师傅大多来自江西深山里的同一座小县' },
+      { ep: 4, pinned: false, title: '第4集：红牛与东鹏：一罐功能饮料背后的商战', topic: '红牛与东鹏商战', region: '中国功能饮料', likes: 9416, duration: '10:03', durMin: 10.05, topHeadline: '5毛钱一瓶的能量饮料', redHook: '两头红牛互撕十年 / 代工小厂偷了家', painPoint: '便利店冰柜里最抢眼的功能饮料大战，老牌霸主互撕十年反而让后来者逆袭登顶' },
+      { ep: 6, pinned: false, title: '第6集：东阿阿胶：一盒阿胶背后的涨价与库存', topic: '东阿阿胶', region: '山东东阿', likes: 8642, duration: '12:23', durMin: 12.38, topHeadline: '6000块一公斤的阿胶', redHook: '驴皮涨价 / 35亿库存危机', painPoint: '连续十几年提价的“药中茅台”，为何突然陷入35亿渠道库存压顶的困局' },
+      { ep: 7, pinned: false, title: '第7集：曹县：红白喜事背后的产业故事', topic: '曹县棺材与汉服', region: '山东曹县', likes: 6266, duration: '09:59', durMin: 9.98, topHeadline: '曹县红白喜事', redHook: '日本棺材出口 / 汉服产业崛起', painPoint: '一座曾被全网调侃的小县城，一手承包日本九成棺材出口，一手拿下全国汉服半壁江山' },
+      { ep: 8, pinned: false, title: '第8集：味精：一场争议背后的产业故事', topic: '味精产业争议', region: '中国调味品产业', likes: 4336, duration: '09:59', durMin: 9.98, topHeadline: '味精的争议', redHook: '从鲜味发现 / 到产业兴衰', painPoint: '餐桌上被误解几十年的白色晶体，明明是粮食发酵产物却被贴上“不健康”标签' },
+      { ep: 10, pinned: false, title: '第10集：桐庐：一个山乡如何走出三通一达', topic: '桐庐快递帮', region: '浙江桐庐', likes: 3720, duration: '14:45', durMin: 14.75, topHeadline: '三通一达 出自一个山乡', redHook: '一桌亲戚同学 / 如何搬出千亿快递帝国？', painPoint: '每天送到你家门口的大半快递，背后的四家上市巨头创始人竟然是同乡亲戚和同学' },
+      { ep: 5, pinned: false, title: '第5集：郑远元：一把修脚刀背后的商业故事', topic: '紫阳修脚产业', region: '陕西紫阳', likes: 3679, duration: '13:08', durMin: 13.13, topHeadline: '一把修脚刀修出百亿', redHook: '深山穷县的修脚大军 / 如何杀到华尔街？', painPoint: '街头随处可见的修脚门店，如何把深山贫困县的数万劳动力组织成百亿连锁帝国' },
+      { ep: 13, pinned: false, title: '第13集：婚纱照为什么越选越贵？', topic: '虎丘婚纱产业链', region: '江苏苏州虎丘', likes: 1897, duration: '10:55', durMin: 10.92, topHeadline: '婚纱照为什么越选越贵？', redHook: '从影楼选片室到虎丘婚纱产业链', painPoint: '原本谈好3999元的婚纱照套餐，走进选片室后为何不知不觉多花上万元精修费' }
+    ];
+
+    const SAMPLE_PRESETS = [
+      { label: '对标：新化文印', topic: '新化文印', region: '湖南新化', duration: 12, contrast: '五分钱的千亿生意', hook: '一个贫困县 / 如何垄断全国打印店？', painPoint: '几乎每所大学围墙外都有5分钱一页的打印店，背后竟来自同一个国家级贫困县' },
+      { label: '对标：北高打金', topic: '北高黄金', region: '福建莆田北高', duration: 16, contrast: '没有金矿的小镇 握住半壁黄金', hook: '修锅匠的后代 / 为何被金价反噬？', painPoint: '商场买金手镯每克溢价上百元，以旧换新还要被扣高额折旧费' },
+      { label: '新选题：义乌圣诞', topic: '义乌圣诞用品', region: '浙江义乌', duration: 12, contrast: '2块钱圣诞帽 卖爆全球80%市场', hook: '一座内陆小城 / 如何掌控西方圣诞节？', painPoint: '欧美商超标价15美元的圣诞装饰，翻开背面标签几乎全写着 Made in Yiwu' },
+      { label: '新选题：景德镇陶瓷', topic: '景德镇陶瓷产业链', region: '江西景德镇', duration: 14, contrast: '15元素坯 卖出3000元大师器', hook: '千年官窑古镇 / 如何在直播间重新洗牌？', painPoint: '景德镇夜市里几十元的茶杯和高端展厅里上千元的器物，究竟差在哪一道工序' }
+    ];
+
+    const AI_TOOLCHAIN = [
+      {
+        stage: '01 · 选题与深度剧本',
+        badge: '调研 + 6章节骨架',
+        tools: [
+          { name: 'DeepSeek', url: 'https://www.deepseek.com/' },
+          { name: 'Gemini', url: 'https://gemini.google.com/' }
+        ],
+        evidence: '拆解上市公司招股书、地方县志、田野调查论文与行业研报，生成 2500–4000 字 6 章节商业脚本。',
+        tip: '接入腾讯云 SCF 后可直接自动完成联网调研与结构化脚本输出。'
+      },
+      {
+        stage: '02 · AI 复原示意与封面底图',
+        badge: '已验证「AI 复原示意」',
+        tools: [
+          { name: '即梦 AI', url: 'https://jimeng.jianying.com/' },
+          { name: 'Midjourney', url: 'https://www.midjourney.com/' }
+        ],
+        evidence: '视频画面明确标注「AI 复原示意」与「内容由 AI 生成」，用于重构年代感厂房、消费账单与封面暗调静物。',
+        tip: '统一暗调光影与 16:9 构图，底部预留空间给大字报标题与红底悬念框。'
+      },
+      {
+        stage: '03 · 电影感分段图生视频',
+        badge: '契合你的个人风格',
+        tools: [
+          { name: '可灵 AI', url: 'https://klingai.com/app/video/new' },
+          { name: '即梦 AI', url: 'https://jimeng.jianying.com/' }
+        ],
+        evidence: '将关键静帧转为 8–10 秒平滑推拉/微景深镜头，避免整片静态 PPT 感，大幅提升完播率。',
+        tip: '保留你的「第一阶段 (0-4s) / 第二阶段 (4-8s)」分段运镜提示词与无水印负向约束。'
+      },
+      {
+        stage: '04 · 纪实旁白与声音克隆',
+        badge: '沉稳克制纪录片声线',
+        tools: [
+          { name: 'MiniMax 海螺语音', url: 'https://www.minimax.io/blog/minimax-h3-family' },
+          { name: '剪映 AI 配音', url: 'https://www.jianying.com/' }
+        ],
+        evidence: '中长商业纪录片需要低沉、平稳、停顿有呼吸感的旁白，控制语速在每分钟 220–250 字。',
+        tip: '重点数字前留 0.3 秒气口停顿，配合滚动数字和拟音效果放大反差冲击。'
+      },
+      {
+        stage: '05 · 蓝图 HUD 与动态信息图表',
+        badge: '核心视觉壁垒',
+        tools: [
+          { name: 'Remotion（程序化视频）', url: 'https://www.remotion.dev/' },
+          { name: '剪映专业版', url: 'https://www.jianying.com/' }
+        ],
+        evidence: '全片高度统一的四角取景器、阶梯进度条、华夫格图、点阵图、滚动数字与 3D 地图飞线，非常适合用 Remotion + React 模板批量渲染，或用 AE + GeoLayers 3 制作。',
+        tip: '用 Remotion 搭好一套个人 Style HUD 组件后，每换一个选题只需改 JSON 数据即可批量出片。'
+      },
+      {
+        stage: '06 · 悬疑脉冲配乐与拟音',
+        badge: '情绪推进与转场',
+        tools: [
+          { name: 'Suno AI', url: 'https://suno.com/' },
+          { name: '剪映音效库', url: 'https://www.jianying.com/' }
+        ],
+        evidence: '无版权风险的克制电子脉冲、低频弦乐 BGM，搭配盖章声、打字机声、数字翻牌声切分章节。',
+        tip: '不同章节切换 BGM 情绪：溯源用温暖克制弦乐，危机转型切低沉悬疑脉冲。'
+      }
+    ];
+
+    const DEFAULT_STYLE = {
+      themeKey: 'blueprint',
+      channelName: '我的商业观察',
+      badgeSub: '商业·产业',
+      narratorTone: '冷静克制田野派',
+      clipSeconds: '8-10s',
+      visualPrefix: THEME_PRESETS.blueprint.visualPrefix,
+      negativeConstraints: '无水印、无任何多余文字与Logo、非卡通非二次元、无现代穿帮物件、无画面畸变与闪烁'
+    };
+
+    const DEFAULT_CLOUD = {
+      endpointUrl: '',
+      accessToken: '',
+      searchMode: 'auto'
+    };
+
+    const state = {
+      activeTab: 'generator',
+      style: loadJsonStorage(STORAGE_KEY, DEFAULT_STYLE),
+      cloud: loadJsonStorage(CLOUD_STORAGE_KEY, DEFAULT_CLOUD),
+      plan: null,
+      cloudSources: [],
+      cloudModelMeta: '',
+      isCloudLoading: false,
+      hudChapterIdx: 0,
+      hudAspect: '16:9',
+      hudTimer: null,
+      chartInstance: null
+    };
+
+    function loadJsonStorage(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        if (raw) {
+          return { ...fallback, ...JSON.parse(raw) };
+        }
+      } catch (e) {
+        // Ignore storage errors
+      }
+      return { ...fallback };
+    }
+
+    function saveJsonStorage(key, value) {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+      } catch (e) {
+        // Ignore storage errors
+      }
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      box.textContent = msg;
+      box.classList.remove('hidden');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        box.classList.add('hidden');
+      }, 2800);
+    }
+
+    function copyText(text, successMsg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast(successMsg || '已复制到剪贴板');
+        }).catch(() => fallbackCopy(text, successMsg));
+      } else {
+        fallbackCopy(text, successMsg);
+      }
+    }
+
+    function fallbackCopy(text, successMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg || '已复制到剪贴板');
+      } catch (e) {
+        showToast('复制失败，请手动选中复制');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function updateCloudBadge() {
+      const dot = document.getElementById('cloudStatusDot');
+      const txt = document.getElementById('cloudStatusText');
+      if (state.cloud.endpointUrl && state.cloud.endpointUrl.startsWith('https://')) {
+        dot.className = 'pulse-dot bg-emerald-400';
+        txt.textContent = '腾讯云 SCF 已配置';
+      } else {
+        dot.className = 'pulse-dot bg-amber-400';
+        txt.textContent = '本地模板模式';
+      }
+    }
+
+    function applyThemeVariables(themeKey) {
+      const t = THEME_PRESETS[themeKey] || THEME_PRESETS.blueprint;
+      const root = document.documentElement;
+      root.style.setProperty('--bg-base', t.bgBase);
+      root.style.setProperty('--bg-panel', t.bgPanel);
+      root.style.setProperty('--bg-card', t.bgCard);
+      root.style.setProperty('--accent', t.accent);
+      root.style.setProperty('--danger', t.danger);
+      root.style.setProperty('--grid-color', t.gridColor);
+      document.getElementById('headerBadge').textContent = state.style.channelName;
+      document.getElementById('quickThemeSelect').value = themeKey;
+    }
+
+    function buildSixChapterPlan(params) {
+      const topic = (params.topic || '义乌圣诞用品').trim();
+      const region = (params.region || '中国县域产业带').trim();
+      const duration = Math.max(5, Math.min(25, Number(params.duration) || 12));
+      const contrast = (params.contrast || `${topic}：小生意背后的百亿江湖`).trim();
+      const hook = (params.hook || `${region} / 如何改写全国产业链？`).trim();
+      const painPoint = (params.painPoint || `日常生活中看似不起眼的${topic}，背后藏着惊人的价格差与供应链秘密`).trim();
+
+      const toneLead = {
+        '冷静克制田野派': '我们翻开公开财报与地方志，把账本一页页拆开。',
+        '电影感人文叙事派': '当镜头推过夜色里的厂房，一个被忽略的时代切片浮现出来。',
+        '犀利商业拆解派': '扒掉品牌溢价的外衣，真正赚钱的逻辑藏在最底层的成本表里。'
+      }[state.style.narratorTone] || '我们把这笔账从头拆解清楚。';
+
+      const segTag = state.style.clipSeconds === '8-10s'
+        ? '【第一阶段 0-4s】慢速推进特写建立质感与空间氛围；【第二阶段 4-9s】镜头平滑拉升或横向平移揭示宏观产业场景与光影变化。'
+        : '【单镜 5s】干净利落的缓慢推轨镜头，聚焦核心主体与暗部光影细节。';
+
+      const t1 = Math.round(duration * 0.10 * 10) / 10;
+      const t2 = Math.round(duration * 0.18 * 10) / 10;
+      const t3 = Math.round(duration * 0.22 * 10) / 10;
+      const t4 = Math.round(duration * 0.20 * 10) / 10;
+      const t5 = Math.round(duration * 0.18 * 10) / 10;
+      const t6 = Math.max(0.8, Math.round((duration - t1 - t2 - t3 - t4 - t5) * 10) / 10);
+
+      const chapters = [
+        {
+          id: 'CH.01',
+          shortLabel: '账本反差',
+          title: `${topic}的账本`,
+          durationMin: t1,
+          vizType: 'kpi',
+          vizLabel: '滚动数字卡 + 消费小票对比',
+          stampText: '暴利差 · MARGIN',
+          narration: `开篇前30秒直接切入痛点：${painPoint}。${toneLead}先立住核心悬念：${hook}`,
+          subtitles: [contrast.slice(0, 12), '翻开背后的真实账本', `${region}隐藏着答案`],
+          prompt: `${state.style.visualPrefix}。画面呈现与「${topic}」强相关的日常消费/账单细节近景，暗黑工作台质感，微弱侧逆光勾勒轮廓。${segTag}画幅 ${state.hudAspect}。严格限制：${state.style.negativeConstraints}。`
+        },
+        {
+          id: 'CH.02',
+          shortLabel: '历史溯源',
+          title: '贫瘠逼出的手艺',
+          durationMin: t2,
+          vizType: 'dotmatrix',
+          vizLabel: '年代文献卡片 + 点阵分布图',
+          stampText: '起点 · ORIGIN',
+          narration: `把时间拨回起点，回到${region}。没有先天矿产或区位红利，最初的一批手艺人如何在生存压力下摸出第一条门路。`,
+          subtitles: [`回到当年的${region}`, '没资源只能靠手艺', '第一批人挑担走出大山'],
+          prompt: `${state.style.visualPrefix}。复古年代感纪实场景复原：${region}早年简陋作坊与手艺人伏案劳作的侧影，空气中有细微尘埃与暖黄钨丝灯光束。${segTag}画幅 ${state.hudAspect}。严格限制：${state.style.negativeConstraints}。`
+        },
+        {
+          id: 'CH.03',
+          shortLabel: '技术跃迁',
+          title: '供应链与破局节点',
+          durationMin: t3,
+          vizType: 'flow',
+          vizLabel: '3D 供应链飞线 + 节点卡片',
+          stampText: '破局 · PIVOT',
+          narration: `光靠苦力做不成千亿生意。拆解${topic}的关键转折点：设备国产替代、工艺拆解标准化，或抓住了某个被大厂忽略的供应链缺口。`,
+          subtitles: ['真正的转折点来了', '拆解核心工艺与设备', '成本被压到行业极限'],
+          prompt: `${state.style.visualPrefix}。工业流水线与核心设备运转特写，${topic}生产环节中金属机械与光影节奏精准咬合，呈现硬核制造力量感。${segTag}画幅 ${state.hudAspect}。严格限制：${state.style.negativeConstraints}。`
+        },
+        {
+          id: 'CH.04',
+          shortLabel: '规模壁垒',
+          title: '乡亲网络与护城河',
+          durationMin: t4,
+          vizType: 'waffle',
+          vizLabel: '华夫格市占率图 + 集群热力卡',
+          stampText: '垄断 · SCALE',
+          narration: `为什么别人抄不走？剖析${region}的亲戚帮带、配套半径与极致周转率——方圆十公里内配齐全部上下游，形成外地难以撼动的成本护城河。`,
+          subtitles: ['亲戚带亲戚铺向全国', '方圆十公里配齐上下游', '别人根本抄不走的壁垒'],
+          prompt: `${state.style.visualPrefix}。傍晚航拍感俯视${region}灯火通明的产业园与物流集散货车车流，冷蓝夜空与暖黄车灯形成强烈映画对比。${segTag}画幅 ${state.hudAspect}。严格限制：${state.style.negativeConstraints}。`
+        },
+        {
+          id: 'CH.05',
+          shortLabel: '危机转型',
+          title: '暗流与时代反噬',
+          durationMin: t5,
+          vizType: 'waffle_danger',
+          vizLabel: '警示红华夫格关店/内卷图 + 红章动效',
+          stampText: '反噬 · CRISIS',
+          narration: `没有永恒的红利。进入当下周期，${topic}正面临信息差消失、原材料波动、低价内卷或海外渠道重构，老一代模式正在经受残酷洗牌。`,
+          subtitles: ['当信息差彻底消失', '低价内卷反噬利润', '不转型就会被淘汰'],
+          prompt: `${state.style.visualPrefix}。冷峻压抑的仓库与待发货堆垛，低饱和青灰阴影中一束警示暖光照亮静置的${topic}样品，营造时代转折的紧张张力。${segTag}画幅 ${state.hudAspect}。严格限制：${state.style.negativeConstraints}。`
+        },
+        {
+          id: 'CH.06',
+          shortLabel: '时代注脚',
+          title: '留给普通人的启示',
+          durationMin: t6,
+          vizType: 'closing',
+          vizLabel: '因果时间轴全景回顾 + 结语金句',
+          stampText: '因果 · LEGACY',
+          narration: `跳出单一生意本身回望${topic}：它不仅是一串冷冰冰的产值数字，更折射出中国草根产业用极致勤奋与协同网络改写全球分工的真实缩影。`,
+          subtitles: ['每一笔账都有因果', `${topic}只是时代缩影`, '下期继续拆解真实商业'],
+          prompt: `${state.style.visualPrefix}。清晨微光穿透${region}街头与工厂玻璃窗，慢动作呈现普通从业者整理货品的背影，画面克制温暖且富有余韵。${segTag}画幅 ${state.hudAspect}。严格限制：${state.style.negativeConstraints}。`
+        }
+      ];
+
+      const coverPrompt = `${state.style.visualPrefix}。商业纪录片16:9暗黑封面底图：前景为「${topic}」标志性实物特写（强烈明暗侧光），背景虚化为「${region}」产业场景远景，整体偏深炭黑暗调以便后期叠加高对比明黄大字与红色标签块。严格限制：${state.style.negativeConstraints}。`;
+
+      return { topic, region, duration, contrast, hook, painPoint, coverPrompt, chapters };
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderCloudSources() {
+      const panel = document.getElementById('cloudSourcesPanel');
+      const list = document.getElementById('cloudSourcesList');
+      const meta = document.getElementById('cloudModelMeta');
+      if (!state.cloudSources || state.cloudSources.length === 0) {
+        panel.classList.add('hidden');
+        return;
+      }
+      panel.classList.remove('hidden');
+      meta.textContent = state.cloudModelMeta || '云端联网调研';
+      list.innerHTML = state.cloudSources.map((s, i) => `
+        <a href="${escapeHtml(s.url)}" target="_blank" rel="noopener noreferrer" class="text-xs px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-200 hover:bg-emerald-500/20 transition">
+          [${i + 1}] ${escapeHtml(s.title || s.url)} ↗
+        </a>
+      `).join('');
+    }
+
+    function renderGenerator() {
+      const p = state.plan;
+      if (!p) return;
+
+      document.getElementById('coverTopBadge').textContent = `${state.style.channelName} · ${state.style.badgeSub}`;
+      document.getElementById('coverDurationTag').textContent = `${String(p.duration).padStart(2, '0')}:00`;
+      document.getElementById('coverMainHeadline').textContent = p.contrast;
+      document.getElementById('coverRedHook').textContent = p.hook;
+      const tName = (THEME_PRESETS[state.style.themeKey] || THEME_PRESETS.blueprint).name;
+      document.getElementById('coverStyleNote').textContent = `风格：${tName} · ${state.style.narratorTone} · ${state.style.clipSeconds}`;
+      document.getElementById('coverRatioBadge').textContent = `--ar ${state.hudAspect}`;
+      document.getElementById('coverPromptText').textContent = p.coverPrompt;
+      renderCloudSources();
+
+      const grid = document.getElementById('chaptersGrid');
+      grid.innerHTML = p.chapters.map((ch, idx) => `
+        <article class="card-box rounded-xl p-4 flex flex-col justify-between gap-3">
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="accent-bg text-[11px] font-black px-2 py-0.5 rounded">${escapeHtml(ch.id)}</span>
+                <h3 class="text-sm font-bold text-white">${escapeHtml(ch.title)}</h3>
+              </div>
+              <span class="text-[11px] font-mono text-gray-400">约 ${escapeHtml(ch.durationMin)} 分钟</span>
+            </div>
+
+            <p class="text-xs text-gray-300 leading-relaxed">${escapeHtml(ch.narration)}</p>
+
+            <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span class="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-gray-300">图表：${escapeHtml(ch.vizLabel)}</span>
+              <span class="px-2 py-0.5 rounded bg-red-500/15 border border-red-500/30 text-red-300">红章：${escapeHtml(ch.stampText)}</span>
+            </div>
+
+            <div class="bg-black/35 rounded-lg p-2.5 border border-white/5 space-y-1">
+              <div class="text-[11px] text-gray-400">底部极简短句字幕示范（6–12字/屏）：</div>
+              <div class="flex flex-wrap gap-1.5">
+                ${(ch.subtitles || []).map(s => `<span class="text-xs font-bold text-white bg-black/60 px-2 py-0.5 rounded border border-white/10">${escapeHtml(s)}</span>`).join('')}
+              </div>
+            </div>
+
+            <div class="bg-[#0b0e14] rounded-lg p-2.5 border border-white/10 space-y-1">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-semibold accent-text">AI 视频分段提示词（${escapeHtml(state.style.clipSeconds)}）</span>
+                <button type="button" data-copy-chapter="${idx}" class="text-[11px] px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-gray-100 transition">复制</button>
+              </div>
+              <p class="text-[11px] text-gray-300 leading-relaxed">${escapeHtml(ch.prompt)}</p>
+            </div>
+          </div>
+        </article>
+      `).join('');
+
+      grid.querySelectorAll('[data-copy-chapter]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const i = Number(btn.getAttribute('data-copy-chapter'));
+          const ch = state.plan.chapters[i];
+          copyText(ch.prompt, `已复制 ${ch.id} AI 分镜提示词`);
+        });
+      });
+    }
+
+    async function runCloudGenerate() {
+      const url = (state.cloud.endpointUrl || '').trim();
+      const statusEl = document.getElementById('cloudGenStatus');
+      if (!url || !url.startsWith('https://')) {
+        showToast('请先在「6. 腾讯云 SCF 联网接入」填入有效的 https:// 函数 URL');
+        switchTab('cloud');
+        return;
+      }
+
+      const topic = (document.getElementById('inputTopic').value || '').trim();
+      if (!topic) {
+        showToast('请先输入核心选题（例如：华强北芯片、胖东来）');
+        return;
+      }
+
+      if (state.isCloudLoading) return;
+      state.isCloudLoading = true;
+      const btn = document.getElementById('btnCloudGenerate');
+      btn.textContent = '正在调用腾讯云 SCF 联网调研与生成...';
+      btn.disabled = true;
+      statusEl.classList.remove('hidden');
+      statusEl.className = 'text-xs rounded-lg p-2.5 border border-emerald-500/30 bg-emerald-500/10 text-emerald-300';
+      statusEl.textContent = `正在联网检索「${topic}」的招股书、行业数据与新闻，并按你的个人风格生成 6 章节全案，预计耗时 15–35 秒...`;
+
+      try {
+        const payload = {
+          action: 'generate',
+          topic,
+          region: (document.getElementById('inputRegion').value || '').trim(),
+          duration: Number(document.getElementById('inputDuration').value) || 12,
+          contrast: (document.getElementById('inputContrast').value || '').trim(),
+          hook: (document.getElementById('inputHookQuestion').value || '').trim(),
+          painPoint: (document.getElementById('inputPainPoint').value || '').trim(),
+          aspectRatio: state.hudAspect,
+          searchMode: state.cloud.searchMode,
+          style: {
+            ...state.style,
+            themeName: (THEME_PRESETS[state.style.themeKey] || THEME_PRESETS.blueprint).name
+          }
+        };
+
+        const headers = { 'Content-Type': 'application/json' };
+        if (state.cloud.accessToken) {
+          headers['X-Access-Token'] = state.cloud.accessToken;
+        }
+
+        const resp = await fetch(url, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(payload)
+        });
+
+        const data = await resp.json();
+        if (!resp.ok || data.error) {
+          throw new Error(data.error || `HTTP ${resp.status}`);
+        }
+
+        if (!data.plan || !Array.isArray(data.plan.chapters) || data.plan.chapters.length === 0) {
+          throw new Error('云函数返回数据结构缺少 chapters 字段');
+        }
+
+        state.plan = data.plan;
+        state.cloudSources = Array.isArray(data.sources) ? data.sources : [];
+        state.cloudModelMeta = data.meta ? `${data.meta.model || 'LLM'} · ${data.meta.searchProvider || 'Web Search'}` : '腾讯云 SCF 实时生成';
+        state.hudChapterIdx = 0;
+
+        document.getElementById('inputRegion').value = state.plan.region || '';
+        document.getElementById('inputContrast').value = state.plan.contrast || '';
+        document.getElementById('inputHookQuestion').value = state.plan.hook || '';
+        document.getElementById('inputPainPoint').value = state.plan.painPoint || '';
+
+        renderGenerator();
+        renderHud();
+
+        statusEl.textContent = `联网生成完成！已融合 ${state.cloudSources.length} 条公开参考来源并同步至 HUD 播放器。`;
+        showToast(`「${state.plan.topic}」联网全案生成成功`);
+      } catch (err) {
+        statusEl.className = 'text-xs rounded-lg p-2.5 border border-red-500/30 bg-red-500/10 text-red-300';
+        statusEl.textContent = `云端调用失败：${err.message}。已保留本地模板模式，你可以检查腾讯云 SCF 环境变量与 CORS 配置。`;
+        showToast('云端接口调用失败，请检查配置');
+      } finally {
+        state.isCloudLoading = false;
+        btn.textContent = '联网深度调研并生成（腾讯云 SCF）';
+        btn.disabled = false;
+      }
+    }
+
+    async function pingCloudEndpoint() {
+      const url = (document.getElementById('scfEndpointUrl').value || '').trim();
+      const token = (document.getElementById('scfAccessToken').value || '').trim();
+      const resEl = document.getElementById('cloudPingResult');
+      resEl.classList.remove('hidden');
+
+      if (!url || !url.startsWith('https://')) {
+        resEl.textContent = '错误：请填写以 https:// 开头的腾讯云 SCF 函数 URL。';
+        return;
+      }
+
+      resEl.textContent = '正在向腾讯云 SCF 发送 Ping 探测请求...';
+      try {
+        const headers = { 'Content-Type': 'application/json' };
+        if (token) headers['X-Access-Token'] = token;
+        const resp = await fetch(url, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ action: 'ping' })
+        });
+        const data = await resp.json();
+        if (!resp.ok || data.error) {
+          throw new Error(data.error || `HTTP ${resp.status}`);
+        }
+        resEl.textContent = `连接成功！服务端响应：${JSON.stringify(data)}`;
+        showToast('腾讯云 SCF 接口连通正常');
+      } catch (err) {
+        resEl.textContent = `连接失败：${err.message}（请确认云函数已开启函数 URL、返回 CORS 头且 Access Token 正确）`;
+        showToast('连通性测试失败');
+      }
+    }
+
+    function renderHud() {
+      const p = state.plan;
+      if (!p) return;
+      const ch = p.chapters[state.hudChapterIdx] || p.chapters[0];
+
+      const stage = document.getElementById('hudStage');
+      if (state.hudAspect === '9:16') {
+        stage.classList.remove('max-w-4xl', 'aspect-video');
+        stage.classList.add('max-w-sm', 'aspect-[9/16]');
+      } else {
+        stage.classList.remove('max-w-sm', 'aspect-[9/16]');
+        stage.classList.add('max-w-4xl', 'aspect-video');
+      }
+
+      document.getElementById('btnHudAspect').textContent = state.hudAspect === '16:9' ? '画幅：16:9 横屏' : '画幅：9:16 竖屏';
+      document.getElementById('hudChapterTitle').textContent = `◆ ${ch.id} ${ch.title}`;
+      document.getElementById('hudChannelTag').textContent = `${state.style.channelName} // ${p.region}`;
+      document.getElementById('hudSubtitleLine').textContent = (ch.subtitles && ch.subtitles[0]) || p.contrast;
+
+      const tl = document.getElementById('hudTimelineBar');
+      tl.innerHTML = p.chapters.map((c, idx) => {
+        const active = idx === state.hudChapterIdx;
+        const done = idx < state.hudChapterIdx;
+        const cls = active
+          ? 'accent-bg font-bold'
+          : done
+            ? 'bg-white/20 text-white'
+            : 'bg-white/5 text-gray-400 border border-white/10';
+        return `<span class="text-[10px] px-1.5 py-0.5 rounded ${cls}">${escapeHtml(c.shortLabel || c.id)}</span>`;
+      }).join('<span class="text-gray-600 text-[10px]">→</span>');
+
+      const vizBox = document.getElementById('hudVizContent');
+      if (ch.vizType === 'kpi') {
+        vizBox.innerHTML = `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="bg-black/60 backdrop-blur border border-white/15 rounded-xl p-4">
+              <div class="text-[11px] text-gray-400 uppercase font-mono">CORE CONTRAST // 核心反差</div>
+              <div class="text-xl sm:text-2xl font-black accent-text mt-1.5 leading-snug">${escapeHtml(p.contrast)}</div>
+              <div class="text-xs text-gray-300 mt-2">${escapeHtml(p.painPoint)}</div>
+            </div>
+            <div class="bg-black/60 backdrop-blur border border-white/15 rounded-xl p-4 flex flex-col justify-between">
+              <div class="text-[11px] text-gray-400 uppercase font-mono">FIELD LEDGER // 产业账本</div>
+              <div class="text-lg font-extrabold text-white mt-1">${escapeHtml(p.hook)}</div>
+              <div class="mt-2 h-2 w-full bg-white/10 rounded-full overflow-hidden">
+                <div class="h-full accent-bg w-4/5"></div>
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (ch.vizType === 'waffle' || ch.vizType === 'waffle_danger') {
+        const isDanger = ch.vizType === 'waffle_danger';
+        const filledCount = isDanger ? 34 : 42;
+        const cells = Array.from({ length: 50 }, (_, i) => {
+          const fill = i < filledCount
+            ? (isDanger ? 'background: var(--danger);' : 'background: var(--accent);')
+            : 'background: rgba(255,255,255,0.12);';
+          return `<span class="w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-[2px]" style="${fill}"></span>`;
+        }).join('');
+        vizBox.innerHTML = `
+          <div class="bg-black/65 backdrop-blur border border-white/15 rounded-xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold ${isDanger ? 'text-red-400' : 'accent-text'}">
+                ${isDanger ? '行业内卷与利润压缩警示（华夫格图）' : `${escapeHtml(p.region)} 产业集群市占率（华夫格图）`}
+              </span>
+              <span class="text-xs font-mono text-gray-300">${isDanger ? '-68% 信息差红利' : '84% 集中度示意'}</span>
+            </div>
+            <div class="grid grid-cols-10 gap-1.5 w-fit mx-auto">${cells}</div>
+            <div class="text-center text-xs text-gray-300">${escapeHtml((ch.narration || '').slice(0, 56))}…</div>
+          </div>
+        `;
+      } else if (ch.vizType === 'flow') {
+        vizBox.innerHTML = `
+          <div class="bg-black/65 backdrop-blur border border-white/15 rounded-xl p-4 space-y-3">
+            <div class="text-xs font-bold accent-text font-mono">SUPPLY CHAIN JUMP // 供应链跃迁路径</div>
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
+              <div class="px-3 py-2 rounded-lg bg-white/5 border border-white/15 text-center flex-1 w-full">
+                <div class="text-gray-400 text-[10px]">阶段 01</div>
+                <div class="font-bold text-white">海外/大厂高价垄断</div>
+              </div>
+              <span class="accent-text font-black">━━▶</span>
+              <div class="px-3 py-2 rounded-lg bg-white/10 border accent-border text-center flex-1 w-full">
+                <div class="accent-text text-[10px]">阶段 02 · 破局</div>
+                <div class="font-bold text-white">${escapeHtml(p.region)}拆解国产替代</div>
+              </div>
+              <span class="accent-text font-black">━━▶</span>
+              <div class="px-3 py-2 rounded-lg bg-white/5 border border-white/15 text-center flex-1 w-full">
+                <div class="text-gray-400 text-[10px]">阶段 03</div>
+                <div class="font-bold text-white">极致性价比横扫市场</div>
+              </div>
+            </div>
+          </div>
+        `;
+      } else {
+        vizBox.innerHTML = `
+          <div class="bg-black/65 backdrop-blur border border-white/15 rounded-xl p-5 text-center space-y-2.5">
+            <div class="text-[11px] font-mono accent-text uppercase tracking-widest">${escapeHtml(ch.id)} // ${escapeHtml(ch.vizLabel)}</div>
+            <div class="text-lg sm:text-2xl font-black text-white">${escapeHtml(ch.title)}</div>
+            <p class="text-xs sm:text-sm text-gray-300 max-w-xl mx-auto leading-relaxed">${escapeHtml(ch.narration)}</p>
+          </div>
+        `;
+      }
+
+      const stampEl = document.getElementById('hudStampOverlay');
+      stampEl.textContent = ch.stampText || '重点 · KEY';
+
+      const pills = document.getElementById('hudChapterPills');
+      pills.innerHTML = p.chapters.map((c, idx) => `
+        <button type="button" data-hud-jump="${idx}" class="text-xs px-2.5 py-1 rounded-lg transition ${idx === state.hudChapterIdx ? 'accent-bg font-bold' : 'bg-white/5 text-gray-300 hover:bg-white/10 border border-white/10'}">
+          ${escapeHtml(c.id)}
+        </button>
+      `).join('');
+
+      pills.querySelectorAll('[data-hud-jump]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.hudChapterIdx = Number(btn.getAttribute('data-hud-jump'));
+          renderHud();
+        });
+      });
+    }
+
+    function toggleHudPlay() {
+      const btn = document.getElementById('btnHudPlay');
+      if (state.hudTimer) {
+        clearInterval(state.hudTimer);
+        state.hudTimer = null;
+        btn.textContent = '播放自动轮播';
+        return;
+      }
+      btn.textContent = '暂停轮播';
+      state.hudTimer = setInterval(() => {
+        state.hudChapterIdx = (state.hudChapterIdx + 1) % state.plan.chapters.length;
+        renderHud();
+      }, 2800);
+    }
+
+    function renderBenchmarkTable() {
+      const q = (document.getElementById('benchmarkSearch').value || '').trim().toLowerCase();
+      const sort = document.getElementById('benchmarkSort').value;
+
+      let rows = BENCHMARK_VIDEOS.filter(v =>
+        !q ||
+        v.title.toLowerCase().includes(q) ||
+        v.region.toLowerCase().includes(q) ||
+        v.topHeadline.toLowerCase().includes(q) ||
+        v.redHook.toLowerCase().includes(q)
+      );
+
+      if (sort === 'likes_desc') rows.sort((a, b) => b.likes - a.likes);
+      else if (sort === 'ep_asc') rows.sort((a, b) => a.ep - b.ep);
+      else if (sort === 'dur_desc') rows.sort((a, b) => b.durMin - a.durMin);
+
+      const tbody = document.getElementById('benchmarkTableBody');
+      tbody.innerHTML = rows.map(v => `
+        <tr class="hover:bg-white/5 transition">
+          <td class="py-2.5 px-2 font-mono text-gray-400">
+            EP.${String(v.ep).padStart(2, '0')}
+            ${v.pinned ? '<span class="ml-1 text-[10px] accent-bg px-1 rounded font-bold">置顶</span>' : ''}
+          </td>
+          <td class="py-2.5 px-2 font-semibold text-white">${v.title}</td>
+          <td class="py-2.5 px-2 font-bold accent-text">${v.likes >= 10000 ? (v.likes / 10000).toFixed(1) + '万' : v.likes}</td>
+          <td class="py-2.5 px-2 font-mono text-gray-300">${v.duration}</td>
+          <td class="py-2.5 px-2 text-gray-300">
+            <span class="text-white font-semibold">${v.topHeadline}</span>
+            <span class="text-red-400 ml-1.5">[${v.redHook}]</span>
+          </td>
+          <td class="py-2.5 px-2 text-right">
+            <button type="button" data-clone-ep="${v.ep}" class="text-[11px] px-2.5 py-1 rounded bg-white/10 hover:bg-white/20 text-gray-100 whitespace-nowrap">
+              载入推盘
+            </button>
+          </td>
+        </tr>
+      `).join('');
+
+      tbody.querySelectorAll('[data-clone-ep]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const epNum = Number(btn.getAttribute('data-clone-ep'));
+          const found = BENCHMARK_VIDEOS.find(x => x.ep === epNum);
+          if (!found) return;
+          fillFormAndGenerate({
+            topic: found.topic,
+            region: found.region,
+            duration: Math.round(found.durMin),
+            contrast: found.topHeadline,
+            hook: found.redHook,
+            painPoint: found.painPoint
+          });
+          switchTab('generator');
+          showToast(`已载入「${found.topic}」结构，可替换为你的新选题`);
+        });
+      });
+    }
+
+    function renderBenchmarkChart() {
+      const ctx = document.getElementById('benchmarkChart');
+      if (!ctx || typeof Chart === 'undefined') return;
+      if (state.chartInstance) state.chartInstance.destroy();
+
+      const sorted = [...BENCHMARK_VIDEOS].sort((a, b) => b.likes - a.likes);
+      state.chartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: sorted.map(v => v.topic),
+          datasets: [
+            {
+              label: '点赞数（万）',
+              data: sorted.map(v => Number((v.likes / 10000).toFixed(2))),
+              backgroundColor: 'rgba(245, 197, 24, 0.8)',
+              borderRadius: 6,
+              yAxisID: 'y'
+            },
+            {
+              label: '时长（分钟）',
+              data: sorted.map(v => v.durMin),
+              type: 'line',
+              borderColor: '#e63946',
+              backgroundColor: '#e63946',
+              tension: 0.3,
+              yAxisID: 'y1'
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { labels: { color: '#d1d5db', font: { size: 11 } } }
+          },
+          scales: {
+            x: { ticks: { color: '#9ca3af', font: { size: 10 } }, grid: { display: false } },
+            y: {
+              position: 'left',
+              ticks: { color: '#f5c518', font: { size: 10 } },
+              grid: { color: 'rgba(255,255,255,0.06)' },
+              title: { display: true, text: '点赞（万）', color: '#9ca3af', font: { size: 10 } }
+            },
+            y1: {
+              position: 'right',
+              ticks: { color: '#e63946', font: { size: 10 } },
+              grid: { drawOnChartArea: false },
+              title: { display: true, text: '时长（分）', color: '#9ca3af', font: { size: 10 } }
+            }
+          }
+        }
+      });
+    }
+
+    function renderToolchain() {
+      const grid = document.getElementById('toolchainGrid');
+      grid.innerHTML = AI_TOOLCHAIN.map(item => `
+        <div class="card-box rounded-xl p-4 flex flex-col justify-between gap-3">
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold accent-text">${item.stage}</span>
+              <span class="text-[10px] px-2 py-0.5 rounded bg-white/10 text-gray-300">${item.badge}</span>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              ${item.tools.map(t => `
+                <a href="${t.url}" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-black/40 border border-white/15 text-white hover:border-yellow-400 transition">
+                  ${t.name} ↗
+                </a>
+              `).join('')}
+            </div>
+            <p class="text-xs text-gray-300 leading-relaxed">${item.evidence}</p>
+          </div>
+          <div class="text-[11px] text-gray-400 border-t border-white/10 pt-2">
+            实战建议：${item.tip}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function updateEstimator() {
+      const dur = Number(document.getElementById('estDuration').value) || 12;
+      const shots = Number(document.getElementById('estShots').value) || 18;
+      const pipe = document.getElementById('estPipeline').value;
+
+      document.getElementById('estDurLabel').textContent = `${dur} 分钟`;
+      document.getElementById('estShotsLabel').textContent = `${shots} 个`;
+
+      const researchHrs = dur * 0.35;
+      const aiAssetHrs = shots * 0.12;
+      const editHrs = pipe === 'remotion' ? dur * 0.25 + 1.5 : dur * 0.75 + 2.5;
+      const totalHrs = (researchHrs + aiAssetHrs + editHrs).toFixed(1);
+
+      const costRmb = Math.round(shots * 1.8 + dur * 0.9 + 5);
+      document.getElementById('estTotalHours').textContent = `${totalHrs} 小时`;
+      document.getElementById('estHoursBreakdown').textContent =
+        `调研脚本 ${researchHrs.toFixed(1)}h + AI素材 ${aiAssetHrs.toFixed(1)}h + ${pipe === 'remotion' ? 'Remotion模板渲染' : 'AE/剪映后期'} ${editHrs.toFixed(1)}h`;
+      document.getElementById('estAiCost').textContent = `¥${costRmb} / 集`;
+
+      if (pipe === 'remotion') {
+        document.getElementById('estEfficiencyTag').textContent = '工业化高复用（周更 1–2 集）';
+        document.getElementById('estEfficiencyTip').textContent = 'HUD 网格、进度条与华夫格图写成组件后，改 JSON 即可出片';
+      } else {
+        document.getElementById('estEfficiencyTag').textContent = '精耕细作流（每周 0.5–1 集）';
+        document.getElementById('estEfficiencyTip').textContent = 'AE 自由度高，但每集数据动效需手动打关键帧';
+      }
+    }
+
+    function syncStyleForm() {
+      document.getElementById('styleChannelName').value = state.style.channelName;
+      document.getElementById('styleBadgeSub').value = state.style.badgeSub;
+      document.getElementById('styleNarratorTone').value = state.style.narratorTone;
+      document.getElementById('styleClipSeconds').value = state.style.clipSeconds;
+      document.getElementById('styleVisualPrefix').value = state.style.visualPrefix;
+      document.getElementById('styleNegativeConstraints').value = state.style.negativeConstraints;
+
+      const t = THEME_PRESETS[state.style.themeKey] || THEME_PRESETS.blueprint;
+      document.getElementById('styleSummaryCode').textContent = JSON.stringify({
+        频道标识: state.style.channelName,
+        栏目角标: state.style.badgeSub,
+        视觉主题: t.name,
+        口播人设: state.style.narratorTone,
+        AI单镜时长: state.style.clipSeconds,
+        画风前缀: state.style.visualPrefix,
+        负向约束: state.style.negativeConstraints
+      }, null, 2);
+    }
+
+    function syncCloudForm() {
+      document.getElementById('scfEndpointUrl').value = state.cloud.endpointUrl || '';
+      document.getElementById('scfAccessToken').value = state.cloud.accessToken || '';
+      document.getElementById('scfSearchMode').value = state.cloud.searchMode || 'auto';
+      updateCloudBadge();
+    }
+
+    function fillFormAndGenerate(data) {
+      document.getElementById('inputTopic').value = data.topic;
+      document.getElementById('inputRegion').value = data.region;
+      document.getElementById('inputDuration').value = data.duration;
+      document.getElementById('inputContrast').value = data.contrast;
+      document.getElementById('inputHookQuestion').value = data.hook;
+      document.getElementById('inputPainPoint').value = data.painPoint;
+      state.cloudSources = [];
+      state.plan = buildSixChapterPlan(data);
+      state.hudChapterIdx = 0;
+      renderGenerator();
+      renderHud();
+    }
+
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      ['generator', 'hud', 'benchmark', 'toolchain', 'style', 'cloud'].forEach(t => {
+        const el = document.getElementById(`tab-${t}`);
+        if (el) el.classList.toggle('hidden', t !== tabName);
+      });
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-tab') === tabName);
+      });
+      if (tabName === 'benchmark') {
+        renderBenchmarkChart();
+      }
+      if (tabName !== 'hud' && state.hudTimer) {
+        clearInterval(state.hudTimer);
+        state.hudTimer = null;
+        document.getElementById('btnHudPlay').textContent = '播放自动轮播';
+      }
+    }
+
+    function exportMarkdown() {
+      const p = state.plan;
+      if (!p) return;
+      const lines = [
+        `# ${state.style.channelName} ·《${p.topic}》商业纪实视频推盘全案`,
+        '',
+        `- **对标结构**：6章节深度商业纪录片（参考抖音「因果罐头」模式）`,
+        `- **个人风格**：${(THEME_PRESETS[state.style.themeKey] || THEME_PRESETS.blueprint).name} / ${state.style.narratorTone} / ${state.style.clipSeconds}`,
+        `- **地域/产业带**：${p.region} | **目标时长**：约 ${p.duration} 分钟 | **画幅**：${state.hudAspect}`,
+        `- **封面顶部反差大字**：${p.contrast}`,
+        `- **封面红底悬念块**：${p.hook}`,
+        '',
+        '## 封面 AI 生图提示词',
+        p.coverPrompt
+      ];
+
+      if (state.cloudSources && state.cloudSources.length > 0) {
+        lines.push('', '## 联网调研参考来源');
+        state.cloudSources.forEach((s, i) => {
+          lines.push(`${i + 1}. [${s.title || s.url}](${s.url})`);
+        });
+      }
+
+      lines.push('', '## 6 章节分镜与 AI 视频提示词');
+      p.chapters.forEach(ch => {
+        lines.push('', `### ${ch.id} ${ch.title}（约 ${ch.durationMin} 分钟）`);
+        lines.push(`- **叙事要点**：${ch.narration}`);
+        lines.push(`- **推荐数据可视化**：${ch.vizLabel}（红章：${ch.stampText}）`);
+        lines.push(`- **短句字幕示范**：${(ch.subtitles || []).join(' / ')}`);
+        lines.push(`- **AI 视频分段提示词**：${ch.prompt}`);
+      });
+
+      const md = lines.join('\n');
+      const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${p.topic}_视频推盘全案.md`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`已导出「${p.topic}_视频推盘全案.md」`);
+    }
+
+    function initApp() {
+      applyThemeVariables(state.style.themeKey);
+      syncStyleForm();
+      syncCloudForm();
+
+      const presetRow = document.getElementById('samplePresetRow');
+      presetRow.innerHTML = SAMPLE_PRESETS.map((p, idx) => `
+        <button type="button" data-sample-idx="${idx}" class="text-[11px] px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 text-gray-200 transition">
+          ${p.label}
+        </button>
+      `).join('');
+      presetRow.querySelectorAll('[data-sample-idx]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = SAMPLE_PRESETS[Number(btn.getAttribute('data-sample-idx'))];
+          fillFormAndGenerate(item);
+          showToast(`已载入范本：${item.topic}`);
+        });
+      });
+
+      fillFormAndGenerate(SAMPLE_PRESETS[2]);
+      renderBenchmarkTable();
+      renderToolchain();
+      updateEstimator();
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.getAttribute('data-tab')));
+      });
+
+      document.getElementById('btnOpenCloudConfig').addEventListener('click', () => switchTab('cloud'));
+      document.getElementById('btnCloudGenerate').addEventListener('click', runCloudGenerate);
+      document.getElementById('btnPingCloud').addEventListener('click', pingCloudEndpoint);
+
+      document.getElementById('btnSaveCloudConfig').addEventListener('click', () => {
+        const ep = (document.getElementById('scfEndpointUrl').value || '').trim();
+        if (ep && !ep.startsWith('https://')) {
+          showToast('函数 URL 必须以 https:// 开头');
+          return;
+        }
+        state.cloud.endpointUrl = ep;
+        state.cloud.accessToken = (document.getElementById('scfAccessToken').value || '').trim();
+        state.cloud.searchMode = document.getElementById('scfSearchMode').value;
+        saveJsonStorage(CLOUD_STORAGE_KEY, state.cloud);
+        updateCloudBadge();
+        showToast('腾讯云 SCF 接口配置已保存');
+      });
+
+      document.getElementById('btnClearCloudConfig').addEventListener('click', () => {
+        state.cloud = { ...DEFAULT_CLOUD };
+        saveJsonStorage(CLOUD_STORAGE_KEY, state.cloud);
+        syncCloudForm();
+        document.getElementById('cloudPingResult').classList.add('hidden');
+        showToast('已清空云端接口配置，切回本地模板模式');
+      });
+
+      document.getElementById('quickThemeSelect').addEventListener('change', (e) => {
+        const key = e.target.value;
+        state.style.themeKey = key;
+        state.style.visualPrefix = THEME_PRESETS[key].visualPrefix;
+        applyThemeVariables(key);
+        saveJsonStorage(STORAGE_KEY, state.style);
+        syncStyleForm();
+        state.plan = buildSixChapterPlan(state.plan);
+        renderGenerator();
+        renderHud();
+        showToast(`已切换为「${THEME_PRESETS[key].name}」`);
+      });
+
+      document.getElementById('btnGeneratePlan').addEventListener('click', () => {
+        const data = {
+          topic: document.getElementById('inputTopic').value,
+          region: document.getElementById('inputRegion').value,
+          duration: document.getElementById('inputDuration').value,
+          contrast: document.getElementById('inputContrast').value,
+          hook: document.getElementById('inputHookQuestion').value,
+          painPoint: document.getElementById('inputPainPoint').value
+        };
+        state.cloudSources = [];
+        state.plan = buildSixChapterPlan(data);
+        state.hudChapterIdx = 0;
+        renderGenerator();
+        renderHud();
+        showToast(`已生成「${state.plan.topic}」6章节推盘全案`);
+      });
+
+      document.getElementById('btnSyncToHud').addEventListener('click', () => {
+        switchTab('hud');
+        renderHud();
+      });
+
+      document.getElementById('btnCopyCoverPrompt').addEventListener('click', () => {
+        copyText(state.plan.coverPrompt, '已复制封面 AI 生图提示词');
+      });
+
+      document.getElementById('btnCopyAllPrompts').addEventListener('click', () => {
+        const all = state.plan.chapters.map(c => `${c.id} ${c.title}\n${c.prompt}`).join('\n\n');
+        copyText(all, '已复制全部 6 章 AI 分镜提示词');
+      });
+
+      document.getElementById('btnExportMarkdown').addEventListener('click', exportMarkdown);
+
+      document.getElementById('btnHudPrev').addEventListener('click', () => {
+        state.hudChapterIdx = (state.hudChapterIdx - 1 + state.plan.chapters.length) % state.plan.chapters.length;
+        renderHud();
+      });
+      document.getElementById('btnHudNext').addEventListener('click', () => {
+        state.hudChapterIdx = (state.hudChapterIdx + 1) % state.plan.chapters.length;
+        renderHud();
+      });
+      document.getElementById('btnHudPlay').addEventListener('click', toggleHudPlay);
+      document.getElementById('btnHudAspect').addEventListener('click', () => {
+        state.hudAspect = state.hudAspect === '16:9' ? '9:16' : '16:9';
+        state.plan = buildSixChapterPlan(state.plan);
+        renderGenerator();
+        renderHud();
+      });
+      document.getElementById('btnTriggerStamp').addEventListener('click', () => {
+        const el = document.getElementById('hudStampOverlay');
+        el.classList.remove('hidden', 'stamp-pop');
+        void el.offsetWidth;
+        el.classList.add('stamp-pop');
+      });
+
+      document.getElementById('benchmarkSearch').addEventListener('input', renderBenchmarkTable);
+      document.getElementById('benchmarkSort').addEventListener('change', renderBenchmarkTable);
+
+      ['estDuration', 'estShots', 'estPipeline'].forEach(id => {
+        document.getElementById(id).addEventListener('input', updateEstimator);
+        document.getElementById(id).addEventListener('change', updateEstimator);
+      });
+
+      document.getElementById('btnSaveStyle').addEventListener('click', () => {
+        state.style.channelName = document.getElementById('styleChannelName').value.trim() || DEFAULT_STYLE.channelName;
+        state.style.badgeSub = document.getElementById('styleBadgeSub').value.trim() || DEFAULT_STYLE.badgeSub;
+        state.style.narratorTone = document.getElementById('styleNarratorTone').value;
+        state.style.clipSeconds = document.getElementById('styleClipSeconds').value;
+        state.style.visualPrefix = document.getElementById('styleVisualPrefix').value.trim() || DEFAULT_STYLE.visualPrefix;
+        state.style.negativeConstraints = document.getElementById('styleNegativeConstraints').value.trim() || DEFAULT_STYLE.negativeConstraints;
+        saveJsonStorage(STORAGE_KEY, state.style);
+        applyThemeVariables(state.style.themeKey);
+        syncStyleForm();
+        state.plan = buildSixChapterPlan(state.plan);
+        renderGenerator();
+        renderHud();
+        showToast('个人 Style DNA 已保存并应用至全局');
+      });
+
+      document.getElementById('btnResetStyle').addEventListener('click', () => {
+        state.style = { ...DEFAULT_STYLE };
+        saveJsonStorage(STORAGE_KEY, state.style);
+        applyThemeVariables(state.style.themeKey);
+        syncStyleForm();
+        state.plan = buildSixChapterPlan(state.plan);
+        renderGenerator();
+        renderHud();
+        showToast('已恢复默认风格配置');
+      });
+
+      document.getElementById('btnCopyStylePrompt').addEventListener('click', () => {
+        const txt = `请使用我的个人风格配置生成商业纪实视频全案：频道名「${state.style.channelName}」，栏目「${state.style.badgeSub}」，视觉主题「${(THEME_PRESETS[state.style.themeKey] || THEME_PRESETS.blueprint).name}」，口播语气「${state.style.narratorTone}」，单镜时长「${state.style.clipSeconds}」，画风前缀「${state.style.visualPrefix}」，负向约束「${state.style.negativeConstraints}」。`;
+        copyText(txt, '已复制个人风格指令，可直接发给 Skill 使用');
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>

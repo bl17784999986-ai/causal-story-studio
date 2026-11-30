@@ -1,0 +1,9 @@
+{
+  "name": "scf-causal-story-api",
+  "version": "1.0.0",
+  "description": "Tencent Cloud SCF (Node.js 18+) web-search & LLM API for Causal Story Studio",
+  "main": "index.js",
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
