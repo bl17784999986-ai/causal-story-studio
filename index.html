@@ -317,12 +317,20 @@
       <div class="panel-box rounded-2xl p-4 sm:p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="text-sm font-bold tracking-wide uppercase accent-text">6 章节深度纪录片分镜与 AI 视频提示词</h2>
+            <h2 class="text-sm font-bold tracking-wide uppercase accent-text flex flex-wrap items-center gap-2">
+              <span>6 章节深度纪录片分镜与 AI 视频提示词</span>
+              <span id="scriptStatsBadge" class="text-[11px] font-mono px-2 py-0.5 rounded bg-white/10 text-gray-200 border border-white/15">全片 0 字 · 约 0 分钟</span>
+            </h2>
             <p class="text-xs text-gray-400">每个章节自动保留你的 8–10 秒分段式中文运镜提示词（第一阶段 / 第二阶段）与 6–12 字极简短句字幕</p>
           </div>
-          <button id="btnCopyAllPrompts" type="button" class="text-xs px-3 py-1.5 rounded-lg accent-bg font-bold hover:opacity-95 transition">
-            一键复制全部 6 章 AI 提示词
-          </button>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btnCopyAllNarration" type="button" class="text-xs px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-[#0b0e14] font-bold transition">
+              一键复制全片解说词（配音稿）
+            </button>
+            <button id="btnCopyAllPrompts" type="button" class="text-xs px-3 py-1.5 rounded-lg accent-bg font-bold hover:opacity-95 transition">
+              一键复制全部 6 章 AI 提示词
+            </button>
+          </div>
         </div>
 
         <div id="chaptersGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
@@ -831,12 +839,12 @@
     ];
 
     const DEFAULT_STYLE = {
-      themeKey: 'blueprint',
-      channelName: '我的商业观察',
-      badgeSub: '商业·产业',
+      themeKey: 'neochinese',
+      channelName: '不夜侯·商业档案',
+      badgeSub: '产业·商业史',
       narratorTone: '冷静克制田野派',
       clipSeconds: '8-10s',
-      visualPrefix: THEME_PRESETS.blueprint.visualPrefix,
+      visualPrefix: THEME_PRESETS.neochinese.visualPrefix,
       negativeConstraints: '无水印、无任何多余文字与Logo、非卡通非二次元、无现代穿帮物件、无画面畸变与闪烁'
     };
 
@@ -1098,7 +1106,16 @@
               <span class="text-[11px] font-mono text-gray-400">约 ${escapeHtml(ch.durationMin)} 分钟</span>
             </div>
 
-            <p class="text-xs text-gray-300 leading-relaxed">${escapeHtml(ch.narration)}</p>
+            <div class="bg-black/25 rounded-lg p-2.5 border border-white/5 space-y-1.5">
+              <div class="flex flex-wrap items-center justify-between gap-1.5">
+                <span class="text-[11px] font-semibold text-emerald-300">解说词（${(ch.narration || '').replace(/\s+/g, '').length} 字 · 约 ${(((ch.narration || '').replace(/\s+/g, '').length) / 240).toFixed(1)} 分钟）</span>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" data-copy-narration="${idx}" class="text-[11px] px-2 py-0.5 rounded bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200 border border-emerald-500/30 transition">复制解说词</button>
+                  <button type="button" data-expand-chapter="${idx}" class="text-[11px] px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-yellow-200 border border-white/15 transition">云端扩写 +500字</button>
+                </div>
+              </div>
+              <p class="text-xs text-gray-200 leading-relaxed whitespace-pre-line">${escapeHtml(ch.narration)}</p>
+            </div>
 
             <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
               <span class="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-gray-300">图表：${escapeHtml(ch.vizLabel)}</span>
@@ -1123,11 +1140,33 @@
         </article>
       `).join('');
 
+      const totalChars = p.chapters.reduce((acc, c) => acc + ((c.narration || '').replace(/\s+/g, '').length), 0);
+      const estMins = (totalChars / 240).toFixed(1);
+      const statsEl = document.getElementById('scriptStatsBadge');
+      if (statsEl) {
+        statsEl.textContent = `全片 ${totalChars} 字 · 约 ${estMins} 分钟（按240字/分）`;
+      }
+
       grid.querySelectorAll('[data-copy-chapter]').forEach(btn => {
         btn.addEventListener('click', () => {
           const i = Number(btn.getAttribute('data-copy-chapter'));
           const ch = state.plan.chapters[i];
           copyText(ch.prompt, `已复制 ${ch.id} AI 分镜提示词`);
+        });
+      });
+
+      grid.querySelectorAll('[data-copy-narration]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const i = Number(btn.getAttribute('data-copy-narration'));
+          const ch = state.plan.chapters[i];
+          copyText(ch.narration || '', `已复制 ${ch.id} 解说词`);
+        });
+      });
+
+      grid.querySelectorAll('[data-expand-chapter]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const i = Number(btn.getAttribute('data-expand-chapter'));
+          expandChapterViaCloud(i, btn);
         });
       });
     }
@@ -1216,6 +1255,48 @@
         state.isCloudLoading = false;
         btn.textContent = '联网深度调研并生成（腾讯云 SCF）';
         btn.disabled = false;
+      }
+    }
+
+    async function expandChapterViaCloud(idx, btnEl) {
+      const url = (state.cloud.endpointUrl || '').trim();
+      if (!url || !url.startsWith('https://')) {
+        showToast('请先在「6. 腾讯云 SCF 联网接入」配置函数 URL');
+        switchTab('cloud');
+        return;
+      }
+      const ch = state.plan && state.plan.chapters && state.plan.chapters[idx];
+      if (!ch) return;
+      const origLabel = btnEl.textContent;
+      btnEl.textContent = '扩写中...';
+      btnEl.disabled = true;
+      try {
+        const headers = { 'Content-Type': 'application/json' };
+        if (state.cloud.accessToken) headers['X-Access-Token'] = state.cloud.accessToken;
+        const resp = await fetch(url, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            action: 'expand_chapter',
+            topic: state.plan.topic,
+            chapterId: ch.id,
+            chapterTitle: ch.title,
+            currentNarration: ch.narration,
+            style: state.style
+          })
+        });
+        const data = await resp.json();
+        if (!resp.ok || data.error || !data.narration) {
+          throw new Error(data.error || `HTTP ${resp.status}`);
+        }
+        state.plan.chapters[idx].narration = data.narration;
+        renderGenerator();
+        renderHud();
+        showToast(`${ch.id} 已扩写至 ${data.narration.replace(/\s+/g, '').length} 字`);
+      } catch (err) {
+        showToast(`扩写失败：${err.message}`);
+        btnEl.textContent = origLabel;
+        btnEl.disabled = false;
       }
     }
 
@@ -1746,6 +1827,12 @@
 
       document.getElementById('btnCopyCoverPrompt').addEventListener('click', () => {
         copyText(state.plan.coverPrompt, '已复制封面 AI 生图提示词');
+      });
+
+      document.getElementById('btnCopyAllNarration').addEventListener('click', () => {
+        const allText = state.plan.chapters.map(c => `【${c.id} ${c.title}】\n${c.narration || ''}`).join('\n\n');
+        const cnt = state.plan.chapters.reduce((acc, c) => acc + ((c.narration || '').replace(/\s+/g, '').length), 0);
+        copyText(allText, `已复制全片解说词（共 ${cnt} 字）`);
       });
 
       document.getElementById('btnCopyAllPrompts').addEventListener('click', () => {
